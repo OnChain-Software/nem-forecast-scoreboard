@@ -15,6 +15,7 @@ Live page: **https://onchain-software.github.io/nem-forecast-scoreboard/** (serv
 - **AEMO comparator:** the pre-dispatch run published about 12:31 on I (file labelled `…1300`), over the same half-hours. It is the first run after day-ahead bids close.
 - **Actual price:** the mean of the six 5-minute dispatch prices in each half-hour, from the `Public_Prices` daily files. The window spans two market days, and the second day's file is published at 04:05 on I+2. That is why scoring runs on I+2.
 - **Spike score:** the Brier score for "price above A$300/MWh". OCS gives a probability. AEMO's forecast counts as 1 if its price is above A$300 and 0 otherwise. Lower is better.
+- **Spike ties (from 2026-11-30):** in the page's win count, a region-day where both spike scores are below 0.001 counts as a tie. On a calm day AEMO's yes/no forecast scores 0 and OCS's lowest probability (0.5 %) scores 0.000025. The scores themselves are unchanged.
 - **Price error:** mean absolute error in A$/MWh. Lower is better.
 
 The forecast may use any public data published before 12:45 on I, including AEMO's 12:30 pre-dispatch.

@@ -75,7 +75,7 @@
     <li><b>Forecast:</b> committed by 13:00 AEST each day for the next 47 half-hours, 13:00 that day to 12:30 the next day, in all five regions. Every half-hour starts after the forecast is locked in.</li>
     <li><b>AEMO comparator:</b> AEMO's 12:30 pre-dispatch run on the same day, as published, over the same half-hours. This is the first run after day-ahead bids close.</li>
     <li><b>Actual price:</b> the mean of the six 5-minute dispatch prices in each half-hour.</li>
-    <li><b>Spike score</b> (lower is better): the Brier score for "price above A$300/MWh". OCS publishes a probability. AEMO's forecast counts as 1 if its price is above A$300 and 0 otherwise.</li>
+    <li><b>Spike score</b> (lower is better): the Brier score for "price above A$300/MWh". OCS publishes a probability. AEMO's forecast counts as 1 if its price is above A$300 and 0 otherwise. A region-day where both scores are below 0.001 counts as a tie in the win count (from 30 Nov 2026; the scores themselves are unchanged).</li>
     <li><b>Price error</b> (lower is better): mean absolute error in A$/MWh over the 47 half-hours.</li>
   </ul>
 
@@ -107,13 +107,15 @@ function summary(rows) {
   const n = ok.length;
   const sO = mean(ok.map(r => +r.ocs_spike_score)), sA = mean(ok.map(r => +r.aemo_spike_score));
   const pO = mean(ok.map(r => +r.ocs_price_error)), pA = mean(ok.map(r => +r.aemo_price_error));
-  const winS = ok.filter(r => +r.ocs_spike_score < +r.aemo_spike_score).length;
+  const tieS = ok.filter(r => spikeTie(r)).length;
+  const winS = ok.filter(r => !spikeTie(r) && +r.ocs_spike_score < +r.aemo_spike_score).length;
+  const loseS = n - tieS - winS;
   const winP = ok.filter(r => +r.ocs_price_error < +r.aemo_price_error).length;
   const missed = new Set(rows.filter(r => r.status === "missed").map(r => r.issue_day)).size;
   const first = [...days].sort()[0];
   return [
     card("Scored region-days", n, `Since ${first}. ${missed} day(s) missed.`),
-    card("Spike score, OCS vs AEMO", `${fmt(sO, 4)} vs ${fmt(sA, 4)}`, `OCS better on ${winS} of ${n} region-days`),
+    card("Spike score, OCS vs AEMO", `${fmt(sO, 4)} vs ${fmt(sA, 4)}`, `Of ${n} region-days: OCS better ${winS}, tie ${tieS}, AEMO better ${loseS}`),
     card("Price error, OCS vs AEMO", `A$${fmt(pO, 1)} vs A$${fmt(pA, 1)}`, `OCS better on ${winP} of ${n} region-days`),
     card("Spikes observed", ok.reduce((s, r) => s + (+r.spikes || 0), 0), "Half-hours above A$300/MWh"),
   ].join("");
@@ -125,6 +127,12 @@ function modelFor(day) {
   for (const e of MODELS) if (e.from_issue_day <= day) m = e.model;
   return m || "–";
 }
+
+// Spike-score tie: both scores below 0.001. On a calm day AEMO's yes/no forecast scores 0
+// and OCS's lowest probability (0.5%) scores 0.000025; that gap is not a meaningful loss.
+const SPIKE_TIE = 0.001;
+const spikeTie = r => r.ocs_spike_score !== "" && r.aemo_spike_score !== ""
+  && +r.ocs_spike_score < SPIKE_TIE && +r.aemo_spike_score < SPIKE_TIE;
 
 function cls(a, b) { return a === "" || b === "" ? "" : (+a < +b ? "win" : (+a > +b ? "lose" : "")); }
 
@@ -141,7 +149,7 @@ function render(all) {
       : (r.forecast_sha256 ? `<a href="hashes/${r.issue_day}.sha256">hash</a>` : "–");
     return `<tr><td>${r.issue_day}</td><td>${r.region.replace(/1$/, "")}</td><td>${r.status}</td><td>${r.model}</td>
       <td>${r.spikes === "" || r.spikes == null ? "–" : r.spikes}</td>
-      <td class="${cls(r.ocs_spike_score, r.aemo_spike_score)}">${fmt(r.ocs_spike_score, 4)}</td>
+      <td class="${spikeTie(r) ? "" : cls(r.ocs_spike_score, r.aemo_spike_score)}">${fmt(r.ocs_spike_score, 4)}</td>
       <td>${fmt(r.aemo_spike_score, 4)}</td>
       <td class="${cls(r.ocs_price_error, r.aemo_price_error)}">${fmt(r.ocs_price_error, 1)}</td>
       <td>${fmt(r.aemo_price_error, 1)}</td><td>${link}</td></tr>`;
