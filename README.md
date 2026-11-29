@@ -25,10 +25,16 @@ The forecast may use any public data published before 12:45 on I, including AEMO
 2. If no hash is committed, the day is `missed`. If the forecast doesn't match its hash, it is `hash_mismatch`. If the hash is committed after 13:00, the day is `late` and left out of the totals.
 3. A forecast hash is committed once and never replaced. A scored day is never re-scored. The script refuses both.
 4. Scoring rules are fixed. Any change gets a dated note on the page and in this README.
+5. Every model update is added to `data/model_log.csv` before the first issue day it applies to.
 
-## Changes
+## Model updates
 
-- **2026-11-28, forecast inputs.** From issue day 2026-11-29, the OCS forecast also uses AEMO's 12:30 pre-dispatch run (the `…1300` file, published about 12:32), which is the comparator run. Before this, it used only the 12:00 run, which ends at 04:00 on I+1. The scoring rules are unchanged, and earlier rows are not re-scored.
+Every change to the forecasting model is logged in [`data/model_log.csv`](data/model_log.csv) (`from_issue_day,model,note`) before its first forecast is issued. The page lists the log and labels each scored row with the model that produced it. A model change never changes the scoring rules, and earlier rows are never re-scored.
+
+| From issue day | Model | Change |
+|---|---|---|
+| 2026-11-29 | v2 | Model update |
+| 2026-11-24 | v1 | Launch model |
 
 ## Forecast file format
 

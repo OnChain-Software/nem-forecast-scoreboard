@@ -26,7 +26,7 @@
   table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:14px; }
   th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
   th { position:sticky; top:0; background:var(--card); font-weight:600; }
-  th:nth-child(-n+3), td:nth-child(-n+3) { text-align:left; }
+  th:nth-child(-n+4), td:nth-child(-n+4) { text-align:left; }
   tr:last-child td { border-bottom:none; }
   .win { color:var(--good); font-weight:600; }
   .lose { color:var(--bad); }
@@ -46,16 +46,27 @@
   <div class="controls">
     <label for="region">Region</label>
     <select id="region"><option value="">All regions</option></select>
+    <label for="model">Model</label>
+    <select id="model"><option value="">All models</option></select>
     <span class="muted" id="count"></span>
   </div>
   <div class="wrap">
     <table>
       <thead><tr>
-        <th>Issued</th><th>Region</th><th>Status</th><th>Spikes</th>
+        <th>Issued</th><th>Region</th><th>Status</th><th>Model</th><th>Spikes</th>
         <th>OCS spike score</th><th>AEMO spike score</th>
         <th>OCS price error</th><th>AEMO price error</th><th>Forecast</th>
       </tr></thead>
       <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <h2>Model updates</h2>
+  <p class="muted">Every change to the forecasting model is logged here before its first forecast is issued. Each scored row shows the model that produced it. Scoring rules do not change with the model, and earlier rows are never re-scored.</p>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>From issue day</th><th>Model</th><th>Change</th></tr></thead>
+      <tbody id="models"></tbody>
     </table>
   </div>
 
@@ -74,10 +85,6 @@
     <li>A day with no forecast committed on time shows as <i>missed</i>. Missed days are never backfilled, and scored rows are never changed.</li>
     <li>Before any of its half-hours begins, only the forecast's SHA-256 hash is published, and it is independently timestamped with <a href="https://opentimestamps.org">OpenTimestamps</a>. The forecast file itself is published when it is scored, so anyone can check that it matches the hash. The <a href="https://github.com/OnChain-Software/nem-forecast-scoreboard/commits/main">commit history</a> holds the full record.</li>
     <li>The scoring rules were fixed at launch. Any change will be noted here with a date, and earlier rows will not be re-scored.</li>
-  </ul>
-  <h2>Changes</h2>
-  <ul>
-    <li><b>28 Nov 2026, forecast inputs:</b> from issue day 29 Nov, the OCS forecast also uses AEMO's 12:30 pre-dispatch run, published about 12:32. This is the same run used as the AEMO comparator. Before this, the forecast used only the 12:00 run, which ends at 04:00 the next day, so the last 17 half-hours had no pre-dispatch input. The model, the deadline and the scoring rules are unchanged, and earlier rows are not re-scored.</li>
   </ul>
   <p class="muted">Market data source: AEMO (NEMWeb). This page is not endorsed by AEMO.</p>
 </main>
@@ -112,11 +119,19 @@ function summary(rows) {
   ].join("");
 }
 
+let MODELS = [];
+function modelFor(day) {
+  let m = "";
+  for (const e of MODELS) if (e.from_issue_day <= day) m = e.model;
+  return m || "–";
+}
+
 function cls(a, b) { return a === "" || b === "" ? "" : (+a < +b ? "win" : (+a > +b ? "lose" : "")); }
 
 function render(all) {
   const region = document.getElementById("region").value;
-  const rows = all.filter(r => !region || r.region === region)
+  const model = document.getElementById("model").value;
+  const rows = all.filter(r => (!region || r.region === region) && (!model || r.model === model))
                   .sort((a, b) => b.issue_day.localeCompare(a.issue_day) || a.region.localeCompare(b.region));
   document.getElementById("cards").innerHTML = summary(rows);
   document.getElementById("count").textContent = `${rows.length} rows`;
@@ -124,20 +139,31 @@ function render(all) {
     const link = r.status === "ok" || r.status === "late"
       ? `<a href="forecasts/${r.issue_day}.csv">csv</a> · <a href="hashes/${r.issue_day}.sha256">hash</a>`
       : (r.forecast_sha256 ? `<a href="hashes/${r.issue_day}.sha256">hash</a>` : "–");
-    return `<tr><td>${r.issue_day}</td><td>${r.region.replace(/1$/, "")}</td><td>${r.status}</td>
+    return `<tr><td>${r.issue_day}</td><td>${r.region.replace(/1$/, "")}</td><td>${r.status}</td><td>${r.model}</td>
       <td>${r.spikes === "" || r.spikes == null ? "–" : r.spikes}</td>
       <td class="${cls(r.ocs_spike_score, r.aemo_spike_score)}">${fmt(r.ocs_spike_score, 4)}</td>
       <td>${fmt(r.aemo_spike_score, 4)}</td>
       <td class="${cls(r.ocs_price_error, r.aemo_price_error)}">${fmt(r.ocs_price_error, 1)}</td>
       <td>${fmt(r.aemo_price_error, 1)}</td><td>${link}</td></tr>`;
-  }).join("") || `<tr><td colspan="9" class="muted">No scored days yet.</td></tr>`;
+  }).join("") || `<tr><td colspan="10" class="muted">No scored days yet.</td></tr>`;
 }
 
-fetch("data/results.csv", { cache: "no-store" }).then(r => r.text()).then(text => {
-  const all = parse(text);
+const getText = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(url); return r.text(); });
+
+getText("data/model_log.csv").then(parse).catch(() => []).then(log => {
+  MODELS = log.sort((a, b) => a.from_issue_day.localeCompare(b.from_issue_day));
+  document.getElementById("models").innerHTML = MODELS.slice().reverse().map(e =>
+    `<tr><td>${e.from_issue_day}</td><td>${e.model}</td><td>${e.note}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted">No model updates logged.</td></tr>`;
+  const msel = document.getElementById("model");
+  MODELS.forEach(e => msel.add(new Option(e.model, e.model)));
+  return getText("data/results.csv");
+}).then(text => {
+  const all = parse(text).map(r => ({ ...r, model: modelFor(r.issue_day) }));
   const sel = document.getElementById("region");
   [...new Set(all.map(r => r.region))].sort().forEach(g => sel.add(new Option(g.replace(/1$/, ""), g)));
   sel.onchange = () => render(all);
+  document.getElementById("model").onchange = () => render(all);
   render(all);
 }).catch(() => { document.getElementById("cards").innerHTML = card("Results", "–", "Could not load data/results.csv"); });
 </script>
