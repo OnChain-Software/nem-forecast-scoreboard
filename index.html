@@ -4,129 +4,178 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEM Forecast Scoreboard</title>
-<meta name="description" content="OnChain Software's day-ahead NEM price forecasts scored every day against AEMO's pre-dispatch, with every forecast locked in before the outcome.">
+<meta name="description" content="OnChain Software's NEM price forecasts scored every day against AEMO's pre-dispatch, with every forecast locked in before the outcome.">
 <style>
-  :root { --bg:#ffffff; --fg:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --card:#f6f7f9; --good:#1a7f4b; --bad:#b42318; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1216; --fg:#e7eaee; --muted:#9aa3ad; --line:#2a3038; --card:#171b21; --good:#4cc38a; --bad:#f97066; } }
-  * { box-sizing: border-box; }
+  :root { --bg:#f9f9f9; --surface:#ffffff; --fg:#191919; --muted:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+          --ocs:#257de0; --aemo:#f47230; --ocs-soft:#9dc8f7; --aemo-soft:#f9b99a; --mid:#efefef; --up:#006c10; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b0b0b; --surface:#191919; --fg:#efefef; --muted:#9c9c9c; --line:#303030; --axis:#474747;
+          --ocs:#338ced; --aemo:#e76624; --ocs-soft:#1757ac; --aemo-soft:#8f4a25; --mid:#383838; --up:#53c556; } }
+  * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  main { max-width:1040px; margin:0 auto; padding:32px 16px 64px; }
+  main { max-width:1040px; margin:0 auto; padding:28px 16px 64px; }
   h1 { font-size:26px; margin:0 0 4px; }
-  h2 { font-size:18px; margin:32px 0 8px; }
+  h2 { font-size:19px; margin:0 0 2px; }
+  h3 { font-size:15px; margin:18px 0 6px; }
   p { margin:6px 0; }
   .muted { color:var(--muted); }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:20px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .lede { max-width:720px; }
+  nav { display:flex; gap:16px; flex-wrap:wrap; margin:14px 0 4px; font-size:14px; }
+  section { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px 18px 20px; margin-top:20px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-top:14px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .card .k { color:var(--muted); font-size:13px; }
-  .card .v { font-size:24px; font-weight:600; margin-top:2px; }
+  .card .v { font-size:22px; font-weight:600; margin-top:2px; font-variant-numeric:tabular-nums; }
   .card .s { color:var(--muted); font-size:13px; }
-  .controls { display:flex; gap:8px; align-items:center; margin:16px 0 8px; flex-wrap:wrap; }
-  select { font:inherit; padding:4px 8px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
+  .controls { display:flex; gap:8px; align-items:center; margin:12px 0 8px; flex-wrap:wrap; }
+  select { font:inherit; padding:4px 8px; background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
   .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
   table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:14px; }
   th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-  th { position:sticky; top:0; background:var(--card); font-weight:600; }
-  th:nth-child(-n+4), td:nth-child(-n+4) { text-align:left; }
+  th { background:var(--bg); font-weight:600; }
+  th.l, td.l { text-align:left; }
   tr:last-child td { border-bottom:none; }
-  .win { color:var(--good); font-weight:600; }
-  .lose { color:var(--bad); }
+  .win { font-weight:700; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin:8px 0; }
+  .grid { display:grid; gap:2px; margin-top:8px; overflow-x:auto; }
+  .grid .lab { font-size:12px; color:var(--muted); padding-right:8px; display:flex; align-items:center; }
+  .grid .day { font-size:11px; color:var(--muted); text-align:center; }
+  .cell { height:26px; min-width:22px; border-radius:4px; }
+  .cell:hover, .bar:hover { outline:2px solid var(--fg); outline-offset:1px; }
+  .bars { margin-top:8px; }
+  .brow { display:grid; grid-template-columns:52px 1fr; gap:8px; align-items:center; margin:10px 0; }
+  .brow .lab { font-size:13px; color:var(--muted); }
+  .track { position:relative; }
+  .bar { height:12px; border-radius:0 4px 4px 0; margin:2px 0; min-width:2px; }
+  .bval { font-size:12px; font-variant-numeric:tabular-nums; position:absolute; transform:translateY(-1px); padding-left:6px; white-space:nowrap; }
+  .line { display:flex; align-items:center; }
+  #tip { position:fixed; pointer-events:none; background:var(--fg); color:var(--bg); font-size:12px; padding:6px 8px; border-radius:6px; max-width:260px; display:none; z-index:5; }
+  details { margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
   code, .hash { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
   a { color:inherit; }
-  ul { padding-left:20px; }
+  ul { padding-left:20px; margin:6px 0; }
+  .note { border-left:3px solid var(--axis); padding:2px 0 2px 10px; margin:10px 0; font-size:14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>NEM Forecast Scoreboard</h1>
-  <p class="muted">OnChain Software's 24-hour-ahead price forecasts, scored every day against AEMO's 12:30 pre-dispatch for the five NEM regions.</p>
-  <p class="muted">Each forecast is locked in by hash at 12:45 AEST, before any half-hour it covers begins. It is published and scored once the actual prices are out.</p>
+  <p class="muted lede">OnChain Software's electricity price forecasts for Australia's National Electricity Market, scored in public against AEMO's own pre-dispatch forecasts. Every forecast is locked in by hash before the prices it predicts are known.</p>
+  <nav><a href="#daily">Day-ahead forecast</a><a href="#battery">Battery test</a><a href="#method">How it is scored</a><a href="https://github.com/OnChain-Software/nem-forecast-scoreboard">Data and code</a></nav>
 
-  <div class="cards" id="cards"><div class="card"><div class="k">Loading results…</div></div></div>
+  <section id="daily">
+    <h2>Day-ahead forecast</h2>
+    <p class="muted">One forecast a day, locked at 12:45 AEST, for the next 47 half-hours in five regions. Compared with AEMO's 12:30 pre-dispatch run.</p>
+    <div class="cards" id="cards"><div class="card"><div class="k">Loading results…</div></div></div>
 
-  <div class="controls">
-    <label for="region">Region</label>
-    <select id="region"><option value="">All regions</option></select>
-    <label for="model">Model</label>
-    <select id="model"><option value="">All models</option></select>
-    <span class="muted" id="count"></span>
-  </div>
-  <div class="wrap">
-    <table>
-      <thead><tr>
-        <th>Issued</th><th>Region</th><th>Status</th><th>Model</th><th>Spikes</th>
-        <th>OCS spike score</th><th>AEMO spike score</th>
-        <th>OCS price error</th><th>AEMO price error</th><th>Forecast</th>
-      </tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
+    <h3>Who was closer, by region and day</h3>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--ocs)"></span>OCS error at least 25% lower</span>
+      <span><span class="dot" style="background:var(--ocs-soft)"></span>OCS lower</span>
+      <span><span class="dot" style="background:var(--mid)"></span>within 5%</span>
+      <span><span class="dot" style="background:var(--aemo-soft)"></span>AEMO lower</span>
+      <span><span class="dot" style="background:var(--aemo)"></span>AEMO error at least 25% lower</span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="muted" style="font-size:13px">Each square is one region on one issue day, coloured by price error (mean absolute error, A$/MWh). Hover for the numbers. The table below has every value.</p>
 
-  <h2>Model updates</h2>
-  <p class="muted">Every change to the forecasting model is logged here before its first forecast is issued. Each scored row shows the model that produced it. Scoring rules do not change with the model, and earlier rows are never re-scored.</p>
-  <div class="wrap">
-    <table>
-      <thead><tr><th>From issue day</th><th>Model</th><th>Change</th></tr></thead>
-      <tbody id="models"></tbody>
-    </table>
-  </div>
+    <details>
+      <summary>All scored rows</summary>
+      <div class="controls">
+        <label for="region">Region</label>
+        <select id="region"><option value="">All regions</option></select>
+        <label for="model">Model</label>
+        <select id="model"><option value="">All models</option></select>
+        <span class="muted" id="count"></span>
+      </div>
+      <div class="wrap">
+        <table>
+          <thead><tr>
+            <th class="l">Issued</th><th class="l">Region</th><th class="l">Status</th><th class="l">Model</th><th>Spikes</th>
+            <th>OCS spike score</th><th>AEMO spike score</th>
+            <th>OCS price error</th><th>AEMO price error</th><th>Forecast</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:13px">Bold marks the better score in each pair. The region and model filters also apply to the summary above.</p>
+    </details>
+  </section>
 
-  <h2>How it is scored</h2>
-  <ul>
-    <li><b>Forecast:</b> committed by 13:00 AEST each day for the next 47 half-hours, 13:00 that day to 12:30 the next day, in all five regions. Every half-hour starts after the forecast is locked in.</li>
-    <li><b>AEMO comparator:</b> AEMO's 12:30 pre-dispatch run on the same day, as published, over the same half-hours. This is the first run after day-ahead bids close.</li>
-    <li><b>Actual price:</b> the mean of the six 5-minute dispatch prices in each half-hour.</li>
-    <li><b>Spike score</b> (lower is better): the Brier score for "price above A$300/MWh". OCS publishes a probability. AEMO's forecast counts as 1 if its price is above A$300 and 0 otherwise. A region-day where both scores are below 0.001 counts as a tie in the win count (from 30 Nov 2026; the scores themselves are unchanged).</li>
-    <li><b>Price error</b> (lower is better): mean absolute error in A$/MWh over the 47 half-hours.</li>
-  </ul>
+  <section id="battery">
+    <h2>Battery test <span class="muted" style="font-weight:400;font-size:14px">live since 7 Dec 2026</span></h2>
+    <p class="muted">A simulated 1 MW battery re-plans every 5 minutes and is paid the actual 5-minute price. One battery follows the OCS forecast. An identical one follows AEMO's own 5-minute and 30-minute pre-dispatch. Higher is better.</p>
+    <div class="controls">
+      <label for="dur">Battery size</label>
+      <select id="dur"><option value="1">1 hour</option><option value="2" selected>2 hours</option><option value="4">4 hours</option></select>
+      <span class="muted" id="bcount"></span>
+    </div>
+    <div id="bbody"><p class="muted">Loading…</p></div>
+  </section>
 
-  <h2>Rules</h2>
-  <ul>
-    <li>Every day is published, including days AEMO wins.</li>
-    <li>A day with no forecast committed on time shows as <i>missed</i>. Missed days are never backfilled, and scored rows are never changed.</li>
-    <li>Before any of its half-hours begins, only the forecast's SHA-256 hash is published, and it is independently timestamped with <a href="https://opentimestamps.org">OpenTimestamps</a>. The forecast file itself is published when it is scored, so anyone can check that it matches the hash. The <a href="https://github.com/OnChain-Software/nem-forecast-scoreboard/commits/main">commit history</a> holds the full record.</li>
-    <li>The scoring rules were fixed at launch. Any change will be noted here with a date, and earlier rows will not be re-scored.</li>
-  </ul>
-  <p class="muted">Market data source: AEMO (NEMWeb). This page is not endorsed by AEMO.</p>
+  <section id="method">
+    <h2>How it is scored</h2>
+    <h3>Day-ahead forecast</h3>
+    <ul>
+      <li><b>Forecast:</b> committed by 13:00 AEST each day for the next 47 half-hours, 13:00 that day to 12:30 the next day, in all five regions. Every half-hour starts after the forecast is locked in.</li>
+      <li><b>AEMO comparator:</b> AEMO's 12:30 pre-dispatch run on the same day, as published, over the same half-hours. This is the first run after day-ahead bids close.</li>
+      <li><b>Actual price:</b> the mean of the six 5-minute dispatch prices in each half-hour.</li>
+      <li><b>Spike score</b> (lower is better): the Brier score for "price above A$300/MWh". OCS publishes a probability. AEMO's forecast counts as 1 if its price is above A$300 and 0 otherwise. A region-day where both scores are below 0.001 counts as a tie in the win count (from 30 Nov 2026; the scores themselves are unchanged).</li>
+      <li><b>Price error</b> (lower is better): mean absolute error in A$/MWh over the 47 half-hours.</li>
+    </ul>
+    <h3>Battery test</h3>
+    <ul>
+      <li><b>Battery:</b> 1 MW with 1, 2 or 4 hours of storage and 90% round-trip efficiency. It is a simulation. It does not trade, and it is too small to move prices.</li>
+      <li><b>Every 5 minutes:</b> a fresh forecast is issued from public data already received, and the battery chooses to charge, discharge or hold for a dispatch interval that has not yet started. Each choice is paid the actual 5-minute price for that interval.</li>
+      <li><b>OCS battery:</b> plans on the mean of the OCS forecast range. This choice was fixed before the test began.</li>
+      <li><b>AEMO battery:</b> the same planner, using AEMO's latest 5-minute and 30-minute pre-dispatch prices instead.</li>
+      <li><b>Perfect foresight:</b> what the same battery would earn knowing every price in advance. It is a ceiling, and nobody reaches it.</li>
+      <li><b>Days:</b> NEM market days, 04:00 to 04:00 AEST. Every day is published, including days the AEMO battery earns more. Settled days are never changed.</li>
+    </ul>
+    <h3>Rules</h3>
+    <ul>
+      <li>Every day is published, including days AEMO wins.</li>
+      <li>A day with no forecast committed on time shows as <i>missed</i>. Missed days are never backfilled, and scored rows are never changed.</li>
+      <li>Before any of its half-hours begins, only the forecast's SHA-256 hash is published, and it is independently timestamped with <a href="https://opentimestamps.org">OpenTimestamps</a>. The forecast file itself is published when it is scored, so anyone can check that it matches the hash. The <a href="https://github.com/OnChain-Software/nem-forecast-scoreboard/commits/main">commit history</a> holds the full record.</li>
+      <li>The scoring rules were fixed at launch. Any change will be noted here with a date, and earlier rows will not be re-scored.</li>
+    </ul>
+    <h3>Model updates</h3>
+    <p class="muted">Every change to the forecasting model is logged here before its first forecast is issued. Scoring rules do not change with the model, and earlier rows are never re-scored.</p>
+    <div class="wrap">
+      <table>
+        <thead><tr><th class="l">From issue day</th><th class="l">Model</th><th class="l">Change</th></tr></thead>
+        <tbody id="models"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:14px">Market data source: AEMO (NEMWeb). This page is not endorsed by AEMO. Nothing here is financial advice.</p>
+  </section>
 </main>
+<div id="tip"></div>
 <script>
-const fmt = (v, d) => v === "" || v == null ? "–" : Number(v).toFixed(d);
+const $ = id => document.getElementById(id);
+const fmt = (v, d) => v === "" || v == null || isNaN(v) ? "–" : Number(v).toFixed(d);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const short = g => g.replace(/1$/, "");
 
 function parse(text) {
   const [head, ...lines] = text.trim().split(/\r?\n/);
   const keys = head.split(",");
   return lines.filter(Boolean).map(l => Object.fromEntries(l.split(",").map((v, i) => [keys[i], v])));
 }
-
 function card(k, v, s) { return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
 
-function summary(rows) {
-  const ok = rows.filter(r => r.status === "ok");
-  const days = new Set(rows.map(r => r.issue_day));
-  if (!ok.length) return card("Scored region-days", "0", `Tracking since launch. ${days.size} day(s) logged.`);
-  const n = ok.length;
-  const sO = mean(ok.map(r => +r.ocs_spike_score)), sA = mean(ok.map(r => +r.aemo_spike_score));
-  const pO = mean(ok.map(r => +r.ocs_price_error)), pA = mean(ok.map(r => +r.aemo_price_error));
-  const tieS = ok.filter(r => spikeTie(r)).length;
-  const winS = ok.filter(r => !spikeTie(r) && +r.ocs_spike_score < +r.aemo_spike_score).length;
-  const loseS = n - tieS - winS;
-  const winP = ok.filter(r => +r.ocs_price_error < +r.aemo_price_error).length;
-  const missed = new Set(rows.filter(r => r.status === "missed").map(r => r.issue_day)).size;
-  const first = [...days].sort()[0];
-  return [
-    card("Scored region-days", n, `Since ${first}. ${missed} day(s) missed.`),
-    card("Spike score, OCS vs AEMO", `${fmt(sO, 4)} vs ${fmt(sA, 4)}`, `Of ${n} region-days: OCS better ${winS}, tie ${tieS}, AEMO better ${loseS}`),
-    card("Price error, OCS vs AEMO", `A$${fmt(pO, 1)} vs A$${fmt(pA, 1)}`, `OCS better on ${winP} of ${n} region-days`),
-    card("Spikes observed", ok.reduce((s, r) => s + (+r.spikes || 0), 0), "Half-hours above A$300/MWh"),
-  ].join("");
-}
-
-let MODELS = [];
-function modelFor(day) {
-  let m = "";
-  for (const e of MODELS) if (e.from_issue_day <= day) m = e.model;
-  return m || "–";
-}
+// tooltip
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = "block";
+  const w = tip.offsetWidth, x = Math.min(e.clientX + 12, innerWidth - w - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+});
 
 // Spike-score tie: both scores below 0.001. On a calm day AEMO's yes/no forecast scores 0
 // and OCS's lowest probability (0.5%) scores 0.000025; that gap is not a meaningful loss.
@@ -134,46 +183,141 @@ const SPIKE_TIE = 0.001;
 const spikeTie = r => r.ocs_spike_score !== "" && r.aemo_spike_score !== ""
   && +r.ocs_spike_score < SPIKE_TIE && +r.aemo_spike_score < SPIKE_TIE;
 
-function cls(a, b) { return a === "" || b === "" ? "" : (+a < +b ? "win" : (+a > +b ? "lose" : "")); }
+function summary(rows) {
+  const ok = rows.filter(r => r.status === "ok");
+  const days = new Set(rows.map(r => r.issue_day));
+  if (!ok.length) return card("Scored region-days", "0", `Tracking since launch. ${days.size} day(s) logged.`);
+  const n = ok.length;
+  const sO = mean(ok.map(r => +r.ocs_spike_score)), sA = mean(ok.map(r => +r.aemo_spike_score));
+  const pO = median(ok.map(r => +r.ocs_price_error)), pA = median(ok.map(r => +r.aemo_price_error));
+  const mO = mean(ok.map(r => +r.ocs_price_error)), mA = mean(ok.map(r => +r.aemo_price_error));
+  const tieS = ok.filter(spikeTie).length;
+  const winS = ok.filter(r => !spikeTie(r) && +r.ocs_spike_score < +r.aemo_spike_score).length;
+  const winP = ok.filter(r => +r.ocs_price_error < +r.aemo_price_error).length;
+  const missed = new Set(rows.filter(r => r.status === "missed").map(r => r.issue_day)).size;
+  const first = [...days].sort()[0];
+  return [
+    card("OCS closer on price", `${winP} of ${n}`, `Region-days since ${first}. ${missed} day(s) missed.`),
+    card("Typical price error", `A$${fmt(pO, 1)} vs A$${fmt(pA, 1)}`, `OCS vs AEMO, median region-day. Averages: A$${fmt(mO, 1)} vs A$${fmt(mA, 1)}`),
+    card("Spike score", `${fmt(sO, 4)} vs ${fmt(sA, 4)}`, `OCS vs AEMO, lower is better. OCS better ${winS}, tie ${tieS}, AEMO better ${n - tieS - winS}`),
+    card("Spikes observed", ok.reduce((s, r) => s + (+r.spikes || 0), 0), "Half-hours above A$300/MWh"),
+  ].join("");
+}
+
+function shade(o, a) {
+  const r = o / a;
+  if (r <= 0.75) return "var(--ocs)"; if (r < 0.95) return "var(--ocs-soft)";
+  if (r <= 1.05) return "var(--mid)"; if (r < 1 / 0.75) return "var(--aemo-soft)"; return "var(--aemo)";
+}
+function grid(rows) {
+  const ok = rows.filter(r => r.status === "ok");
+  const days = [...new Set(rows.map(r => r.issue_day))].sort(), regs = [...new Set(rows.map(r => r.region))].sort();
+  const el = $("grid");
+  if (!days.length) { el.innerHTML = ""; return; }
+  el.style.gridTemplateColumns = `44px repeat(${days.length}, minmax(22px, 1fr))`;
+  const by = Object.fromEntries(ok.map(r => [r.issue_day + r.region, r]));
+  let h = "";
+  for (const g of regs) {
+    h += `<div class="lab">${short(g)}</div>`;
+    for (const d of days) {
+      const r = by[d + g];
+      h += r ? `<div class="cell" style="background:${shade(+r.ocs_price_error, +r.aemo_price_error)}" data-tip="<b>${short(g)}, ${d}</b><br>OCS A$${fmt(r.ocs_price_error, 1)} · AEMO A$${fmt(r.aemo_price_error, 1)}<br>${r.spikes} spike half-hour(s)"></div>`
+             : `<div class="cell" style="border:1px dashed var(--axis)" data-tip="<b>${short(g)}, ${d}</b><br>not scored"></div>`;
+    }
+  }
+  h += `<div></div>` + days.map((d, i) => `<div class="day">${i % 2 && days.length > 10 ? "" : d.slice(8) + "/" + d.slice(5, 7)}</div>`).join("");
+  el.innerHTML = h;
+}
+
+let MODELS = [];
+function modelFor(day) { let m = ""; for (const e of MODELS) if (e.from_issue_day <= day) m = e.model; return m || "–"; }
+const better = (a, b) => a !== "" && b !== "" && +a < +b ? "win" : "";
 
 function render(all) {
-  const region = document.getElementById("region").value;
-  const model = document.getElementById("model").value;
+  const region = $("region").value, model = $("model").value;
   const rows = all.filter(r => (!region || r.region === region) && (!model || r.model === model))
                   .sort((a, b) => b.issue_day.localeCompare(a.issue_day) || a.region.localeCompare(b.region));
-  document.getElementById("cards").innerHTML = summary(rows);
-  document.getElementById("count").textContent = `${rows.length} rows`;
-  document.getElementById("rows").innerHTML = rows.map(r => {
+  $("cards").innerHTML = summary(rows);
+  grid(rows);
+  $("count").textContent = `${rows.length} rows`;
+  $("rows").innerHTML = rows.map(r => {
     const link = r.status === "ok" || r.status === "late"
       ? `<a href="forecasts/${r.issue_day}.csv">csv</a> · <a href="hashes/${r.issue_day}.sha256">hash</a>`
       : (r.forecast_sha256 ? `<a href="hashes/${r.issue_day}.sha256">hash</a>` : "–");
-    return `<tr><td>${r.issue_day}</td><td>${r.region.replace(/1$/, "")}</td><td>${r.status}</td><td>${r.model}</td>
+    const tie = spikeTie(r);
+    return `<tr><td class="l">${r.issue_day}</td><td class="l">${short(r.region)}</td><td class="l">${r.status}</td><td class="l">${r.model}</td>
       <td>${r.spikes === "" || r.spikes == null ? "–" : r.spikes}</td>
-      <td class="${spikeTie(r) ? "" : cls(r.ocs_spike_score, r.aemo_spike_score)}">${fmt(r.ocs_spike_score, 4)}</td>
-      <td>${fmt(r.aemo_spike_score, 4)}</td>
-      <td class="${cls(r.ocs_price_error, r.aemo_price_error)}">${fmt(r.ocs_price_error, 1)}</td>
-      <td>${fmt(r.aemo_price_error, 1)}</td><td>${link}</td></tr>`;
+      <td class="${tie ? "" : better(r.ocs_spike_score, r.aemo_spike_score)}">${fmt(r.ocs_spike_score, 4)}</td>
+      <td class="${tie ? "" : better(r.aemo_spike_score, r.ocs_spike_score)}">${fmt(r.aemo_spike_score, 4)}</td>
+      <td class="${better(r.ocs_price_error, r.aemo_price_error)}">${fmt(r.ocs_price_error, 1)}</td>
+      <td class="${better(r.aemo_price_error, r.ocs_price_error)}">${fmt(r.aemo_price_error, 1)}</td><td>${link}</td></tr>`;
   }).join("") || `<tr><td colspan="10" class="muted">No scored days yet.</td></tr>`;
+}
+
+// ---------- battery test ----------
+// data/battery_results.csv: nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,perfect_aud_per_mw,ledger_sha256
+// One row per settled NEM day, region and battery size. A full day has 288 intervals.
+function battery(all) {
+  const d = $("dur").value;
+  const rows = all.filter(r => r.duration_h === d);
+  const full = rows.filter(r => +r.intervals >= 288);
+  const days = [...new Set(full.map(r => r.nem_day))].sort();
+  $("bcount").textContent = days.length ? `${days.length} full day(s) settled` : "";
+  if (!full.length) {
+    $("bbody").innerHTML = `<div class="note">No full day has been settled yet. The test started part-way through 7 Dec 2026, so the first full day is 8 Dec. Results appear here the morning after each day ends.</div>`;
+    return;
+  }
+  const regs = [...new Set(full.map(r => r.region))].sort();
+  const per = g => { const x = full.filter(r => !g || r.region === g); const n = new Set(x.map(r => r.nem_day)).size * (g ? 1 : regs.length);
+    return { o: x.reduce((s, r) => s + +r.ocs_aud_per_mw, 0) / n, a: x.reduce((s, r) => s + +r.aemo_aud_per_mw, 0) / n, p: x.reduce((s, r) => s + +r.perfect_aud_per_mw, 0) / n }; };
+  const t = per("");
+  const wins = full.filter(r => +r.ocs_aud_per_mw > +r.aemo_aud_per_mw).length;
+  const max = Math.max(...regs.map(g => Math.max(per(g).o, per(g).a, 1)));
+  const bar = (v, c, name, g) => `<div class="line"><div class="bar" style="width:${Math.max(0, v) / max * 82}%;background:${c}" data-tip="<b>${short(g)}</b><br>${name}: A$${fmt(v, 0)} per MW per day"></div><span class="bval" style="position:static">${fmt(v, 0)}</span></div>`;
+  const recent = full.slice().sort((a, b) => b.nem_day.localeCompare(a.nem_day) || a.region.localeCompare(b.region));
+  $("bbody").innerHTML = `
+    <div class="cards">
+      ${card("OCS battery", `A$${fmt(t.o, 0)}`, "per MW per day, average of all regions")}
+      ${card("AEMO battery", `A$${fmt(t.a, 0)}`, "per MW per day, same planner")}
+      ${card("OCS earned more on", `${wins} of ${full.length}`, "region-days")}
+      ${card("Share of perfect foresight", `${fmt(t.o / t.p * 100, 0)}% vs ${fmt(t.a / t.p * 100, 0)}%`, "OCS vs AEMO")}
+    </div>
+    <h3>Average earnings by region, A$ per MW per day</h3>
+    <div class="legend"><span><span class="dot" style="background:var(--ocs)"></span>OCS battery</span><span><span class="dot" style="background:var(--aemo)"></span>AEMO battery</span></div>
+    <div class="bars">${regs.map(g => { const p = per(g); return `<div class="brow"><div class="lab">${short(g)}</div><div class="track">${bar(p.o, "var(--ocs)", "OCS battery", g)}${bar(p.a, "var(--aemo)", "AEMO battery", g)}</div></div>`; }).join("")}</div>
+    <details><summary>Every settled day</summary>
+      <div class="wrap" style="margin-top:8px"><table><thead><tr><th class="l">NEM day</th><th class="l">Region</th><th>OCS battery</th><th>AEMO battery</th><th>Perfect foresight</th><th>Record</th></tr></thead><tbody>
+      ${recent.map(r => `<tr><td class="l">${esc(r.nem_day)}</td><td class="l">${esc(short(r.region))}</td>
+        <td class="${+r.ocs_aud_per_mw > +r.aemo_aud_per_mw ? "win" : ""}">${fmt(r.ocs_aud_per_mw, 0)}</td>
+        <td class="${+r.aemo_aud_per_mw > +r.ocs_aud_per_mw ? "win" : ""}">${fmt(r.aemo_aud_per_mw, 0)}</td>
+        <td>${fmt(r.perfect_aud_per_mw, 0)}</td>
+        <td>${r.ledger_sha256 ? `<a href="battery/${esc(r.nem_day)}.sha256">hash</a>` : "–"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="muted" style="font-size:13px">A$ per MW for the day. Bold marks the higher of the two batteries.</p>
+    </details>`;
 }
 
 const getText = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(url); return r.text(); });
 
 getText("data/model_log.csv").then(parse).catch(() => []).then(log => {
   MODELS = log.sort((a, b) => a.from_issue_day.localeCompare(b.from_issue_day));
-  document.getElementById("models").innerHTML = MODELS.slice().reverse().map(e =>
-    `<tr><td>${e.from_issue_day}</td><td>${e.model}</td><td>${e.note}</td></tr>`).join("")
+  $("models").innerHTML = MODELS.slice().reverse().map(e =>
+    `<tr><td class="l">${esc(e.from_issue_day)}</td><td class="l">${esc(e.model)}</td><td class="l">${esc(e.note)}</td></tr>`).join("")
     || `<tr><td colspan="3" class="muted">No model updates logged.</td></tr>`;
-  const msel = document.getElementById("model");
-  MODELS.forEach(e => msel.add(new Option(e.model, e.model)));
+  MODELS.forEach(e => $("model").add(new Option(e.model, e.model)));
   return getText("data/results.csv");
 }).then(text => {
   const all = parse(text).map(r => ({ ...r, model: modelFor(r.issue_day) }));
-  const sel = document.getElementById("region");
-  [...new Set(all.map(r => r.region))].sort().forEach(g => sel.add(new Option(g.replace(/1$/, ""), g)));
-  sel.onchange = () => render(all);
-  document.getElementById("model").onchange = () => render(all);
+  [...new Set(all.map(r => r.region))].sort().forEach(g => $("region").add(new Option(short(g), g)));
+  $("region").onchange = () => render(all);
+  $("model").onchange = () => render(all);
   render(all);
-}).catch(() => { document.getElementById("cards").innerHTML = card("Results", "–", "Could not load data/results.csv"); });
+}).catch(() => { $("cards").innerHTML = card("Results", "–", "Could not load data/results.csv"); });
+
+getText("data/battery_results.csv").then(parse).catch(() => []).then(rows => {
+  $("dur").onchange = () => battery(rows);
+  battery(rows);
+});
 </script>
 </body>
 </html>

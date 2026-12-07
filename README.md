@@ -37,6 +37,14 @@ Every change to the forecasting model is logged in [`data/model_log.csv`](data/m
 | 2026-11-30 | v2 | Model update |
 | 2026-11-24 | v1 | Launch model |
 
+## Battery test (from 2026-12-07)
+
+A second, separate record. A simulated 1 MW battery re-plans every 5 minutes and is paid the actual 5-minute dispatch price. One battery follows the OCS forecast (the mean of its forecast range). An identical one follows AEMO's latest 5-minute and 30-minute pre-dispatch. It does not change the day-ahead record above.
+
+- `battery/ledger/YYYY-MM-DD/HHMM.sha256`: the head of a hash chain over every forecast and decision made so far, committed every 30 minutes with an OpenTimestamps proof. The commit time shows the records existed then.
+- `data/battery_results.csv`: one row per settled NEM day (04:00 to 04:00 AEST), region and battery size: `nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,perfect_aud_per_mw,ledger_sha256`. A full day has 288 intervals. Settled rows are never changed.
+- Battery: 1, 2 or 4 hours of storage, 90% round-trip efficiency, no effect on prices. `perfect_aud_per_mw` is the same battery with perfect foresight.
+
 ## Forecast file format
 
 Write the forecast to `$OCS_FORECAST_DIR/YYYY-MM-DD.csv`, where the date is the issue day. Keep that folder private and outside this repo. The file must have exactly 235 rows: 5 regions × 47 half-hours.
