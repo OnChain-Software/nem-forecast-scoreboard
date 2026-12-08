@@ -42,8 +42,9 @@ Every change to the forecasting model is logged in [`data/model_log.csv`](data/m
 A second, separate record. A simulated 1 MW battery re-plans every 5 minutes and is paid the actual 5-minute dispatch price. One battery follows the OCS forecast (the mean of its forecast range). An identical one follows AEMO's latest 5-minute and 30-minute pre-dispatch. It does not change the day-ahead record above.
 
 - `battery/ledger/YYYY-MM-DD/HHMM.sha256`: the head of a hash chain over every forecast and decision made so far, committed every 30 minutes with an OpenTimestamps proof. The commit time shows the records existed then.
-- `data/battery_results.csv`: one row per settled NEM day (04:00 to 04:00 AEST), region and battery size: `nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,perfect_aud_per_mw,ledger_sha256`. A full day has 288 intervals. Settled rows are never changed.
-- Battery: 1, 2 or 4 hours of storage, 90% round-trip efficiency, no effect on prices. `perfect_aud_per_mw` is the same battery with perfect foresight.
+- `data/battery_results_v2.csv`: one row per settled NEM day (04:00 to 04:00 AEST), region and battery size: `nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,ocs_perfect_aud_per_mw,aemo_perfect_aud_per_mw,ocs_soc_start_mwh,ocs_soc_end_mwh,aemo_soc_start_mwh,aemo_soc_end_mwh,ledger_sha256`. A full day has 288 intervals. Settled rows are never changed.
+- **Correction, 2026-12-09:** `data/battery_results.csv` (7 and 8 Dec only) is superseded and kept unaltered. Its `perfect_aud_per_mw` started every day empty, while the batteries carry charge across the 04:00 boundary, which overstated both batteries' share of perfect foresight on 8 Dec. In the v2 file each battery's perfect-foresight figure starts and ends the day at that battery's own state of charge. The batteries' own earnings are the same in both files.
+- Battery: 1, 2 or 4 hours of storage, 90% round-trip efficiency, no effect on prices. The `*_perfect_aud_per_mw` columns are the same battery with perfect foresight.
 
 ## Forecast file format
 

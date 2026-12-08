@@ -112,6 +112,7 @@
       <span class="muted" id="bcount"></span>
     </div>
     <div id="bbody"><p class="muted">Loading…</p></div>
+    <div class="note"><b>Correction, 9 Dec 2026.</b> The first results published here (for 7 and 8 Dec) compared each battery with a perfect-foresight figure that started every day empty, while the batteries carry their charge from one day to the next. That overstated both batteries' share of perfect foresight on 8 Dec. Perfect foresight is now worked out from each battery's own charge at the start and end of the day. The batteries' own earnings are unchanged. The first file is kept, unaltered, as <a href="data/battery_results.csv">battery_results.csv</a>; this panel reads <a href="data/battery_results_v2.csv">battery_results_v2.csv</a>.</div>
   </section>
 
   <section id="method">
@@ -130,7 +131,8 @@
       <li><b>Every 5 minutes:</b> a fresh forecast is issued from public data already received, and the battery chooses to charge, discharge or hold for a dispatch interval that has not yet started. Each choice is paid the actual 5-minute price for that interval.</li>
       <li><b>OCS battery:</b> plans on the mean of the OCS forecast range. This choice was fixed before the test began.</li>
       <li><b>AEMO battery:</b> the same planner, using AEMO's latest 5-minute and 30-minute pre-dispatch prices instead.</li>
-      <li><b>Perfect foresight:</b> what the same battery would earn knowing every price in advance. It is a ceiling, and nobody reaches it.</li>
+      <li><b>Perfect foresight:</b> what the same battery would earn knowing every price in advance, starting and ending the day with the same charge as the battery it is compared with. It is a ceiling, and nobody reaches it. (Method corrected 9 Dec 2026; see the note in the battery test section.)</li>
+      <li><b>Charge carried over:</b> each battery keeps its charge from one day to the next. Energy bought late one day and sold the next shows as a cost on the first day and income on the second.</li>
       <li><b>Days:</b> NEM market days, 04:00 to 04:00 AEST. Every day is published, including days the AEMO battery earns more. Settled days are never changed.</li>
     </ul>
     <h3>Rules</h3>
@@ -255,8 +257,10 @@ function render(all) {
 }
 
 // ---------- battery test ----------
-// data/battery_results.csv: nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,perfect_aud_per_mw,ledger_sha256
+// data/battery_results_v2.csv: nem_day,region,duration_h,intervals,ocs_aud_per_mw,aemo_aud_per_mw,
+//   ocs_perfect_aud_per_mw,aemo_perfect_aud_per_mw,ocs_soc_start_mwh,ocs_soc_end_mwh,aemo_soc_start_mwh,aemo_soc_end_mwh,ledger_sha256
 // One row per settled NEM day, region and battery size. A full day has 288 intervals.
+// Each battery's perfect-foresight figure starts and ends the day at that battery's own state of charge.
 function battery(all) {
   const d = $("dur").value;
   const rows = all.filter(r => r.duration_h === d);
@@ -264,12 +268,13 @@ function battery(all) {
   const days = [...new Set(full.map(r => r.nem_day))].sort();
   $("bcount").textContent = days.length ? `${days.length} full day(s) settled` : "";
   if (!full.length) {
-    $("bbody").innerHTML = `<div class="note">No full day has been settled yet. The test started part-way through 7 Dec 2026, so the first full day is 8 Dec. Results appear here the morning after each day ends.</div>`;
+    $("bbody").innerHTML = `<div class="note">No full day has been settled yet. The test started part-way through 7 Dec 2026, so the first full day is 8 Dec. Results appear here the morning after each day ends. If you are reading this on 9 Dec, corrected results are being published.</div>`;
     return;
   }
   const regs = [...new Set(full.map(r => r.region))].sort();
   const per = g => { const x = full.filter(r => !g || r.region === g); const n = new Set(x.map(r => r.nem_day)).size * (g ? 1 : regs.length);
-    return { o: x.reduce((s, r) => s + +r.ocs_aud_per_mw, 0) / n, a: x.reduce((s, r) => s + +r.aemo_aud_per_mw, 0) / n, p: x.reduce((s, r) => s + +r.perfect_aud_per_mw, 0) / n }; };
+    const sum = k => x.reduce((s, r) => s + +r[k], 0) / n;
+    return { o: sum("ocs_aud_per_mw"), a: sum("aemo_aud_per_mw"), po: sum("ocs_perfect_aud_per_mw"), pa: sum("aemo_perfect_aud_per_mw") }; };
   const t = per("");
   const wins = full.filter(r => +r.ocs_aud_per_mw > +r.aemo_aud_per_mw).length;
   const max = Math.max(...regs.map(g => Math.max(per(g).o, per(g).a, 1)));
@@ -280,20 +285,21 @@ function battery(all) {
       ${card("OCS battery", `A$${fmt(t.o, 0)}`, "per MW per day, average of all regions")}
       ${card("AEMO battery", `A$${fmt(t.a, 0)}`, "per MW per day, same planner")}
       ${card("OCS earned more on", `${wins} of ${full.length}`, "region-days")}
-      ${card("Share of perfect foresight", `${fmt(t.o / t.p * 100, 0)}% vs ${fmt(t.a / t.p * 100, 0)}%`, "OCS vs AEMO")}
+      ${card("Share of perfect foresight", `${fmt(t.o / t.po * 100, 0)}% vs ${fmt(t.a / t.pa * 100, 0)}%`, "OCS vs AEMO, each against its own ceiling")}
     </div>
     <h3>Average earnings by region, A$ per MW per day</h3>
     <div class="legend"><span><span class="dot" style="background:var(--ocs)"></span>OCS battery</span><span><span class="dot" style="background:var(--aemo)"></span>AEMO battery</span></div>
     <div class="bars">${regs.map(g => { const p = per(g); return `<div class="brow"><div class="lab">${short(g)}</div><div class="track">${bar(p.o, "var(--ocs)", "OCS battery", g)}${bar(p.a, "var(--aemo)", "AEMO battery", g)}</div></div>`; }).join("")}</div>
     <details><summary>Every settled day</summary>
-      <div class="wrap" style="margin-top:8px"><table><thead><tr><th class="l">NEM day</th><th class="l">Region</th><th>OCS battery</th><th>AEMO battery</th><th>Perfect foresight</th><th>Record</th></tr></thead><tbody>
+      <div class="wrap" style="margin-top:8px"><table><thead><tr><th class="l">NEM day</th><th class="l">Region</th><th>OCS battery</th><th>AEMO battery</th><th>OCS perfect</th><th>AEMO perfect</th><th>OCS charge, start → end</th><th>AEMO charge, start → end</th><th>Record</th></tr></thead><tbody>
       ${recent.map(r => `<tr><td class="l">${esc(r.nem_day)}</td><td class="l">${esc(short(r.region))}</td>
         <td class="${+r.ocs_aud_per_mw > +r.aemo_aud_per_mw ? "win" : ""}">${fmt(r.ocs_aud_per_mw, 0)}</td>
         <td class="${+r.aemo_aud_per_mw > +r.ocs_aud_per_mw ? "win" : ""}">${fmt(r.aemo_aud_per_mw, 0)}</td>
-        <td>${fmt(r.perfect_aud_per_mw, 0)}</td>
+        <td>${fmt(r.ocs_perfect_aud_per_mw, 0)}</td><td>${fmt(r.aemo_perfect_aud_per_mw, 0)}</td>
+        <td>${fmt(r.ocs_soc_start_mwh, 2)} → ${fmt(r.ocs_soc_end_mwh, 2)}</td><td>${fmt(r.aemo_soc_start_mwh, 2)} → ${fmt(r.aemo_soc_end_mwh, 2)}</td>
         <td>${r.ledger_sha256 ? `<a href="battery/${esc(r.nem_day)}.sha256">hash</a>` : "–"}</td></tr>`).join("")}
       </tbody></table></div>
-      <p class="muted" style="font-size:13px">A$ per MW for the day. Bold marks the higher of the two batteries.</p>
+      <p class="muted" style="font-size:13px">A$ per MW for the day; charge in MWh. Bold marks the higher of the two batteries. A battery that ends a day holding charge has paid for energy it sells the next day, so single days can look better or worse than they were. The totals above cover all settled days.</p>
     </details>`;
 }
 
@@ -314,7 +320,7 @@ getText("data/model_log.csv").then(parse).catch(() => []).then(log => {
   render(all);
 }).catch(() => { $("cards").innerHTML = card("Results", "–", "Could not load data/results.csv"); });
 
-getText("data/battery_results.csv").then(parse).catch(() => []).then(rows => {
+getText("data/battery_results_v2.csv").then(parse).catch(() => []).then(rows => {
   $("dur").onchange = () => battery(rows);
   battery(rows);
 });
