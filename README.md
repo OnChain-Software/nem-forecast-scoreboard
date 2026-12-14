@@ -34,6 +34,7 @@ Every change to the forecasting model is logged in [`data/model_log.csv`](data/m
 
 | From issue day | Model | Change |
 |---|---|---|
+| 2026-12-15 | v3 | Model update |
 | 2026-11-30 | v2 | Model update |
 | 2026-11-24 | v1 | Launch model |
 
