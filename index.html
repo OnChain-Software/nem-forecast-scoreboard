@@ -50,6 +50,13 @@
   .bval { font-size:12px; font-variant-numeric:tabular-nums; position:absolute; transform:translateY(-1px); padding-left:6px; white-space:nowrap; }
   .line { display:flex; align-items:center; }
   #tip { position:fixed; pointer-events:none; background:var(--fg); color:var(--bg); font-size:12px; padding:6px 8px; border-radius:6px; max-width:260px; display:none; z-index:5; }
+  .chart { position:relative; margin-top:8px; overflow-x:auto; }
+  .chart svg { display:block; width:100%; min-width:560px; height:auto; overflow:visible; }
+  .chart .gridline { stroke:var(--line); stroke-width:1; }
+  .chart .axis { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+  .chart .end { font-size:12px; font-weight:600; fill:var(--fg); font-variant-numeric:tabular-nums; }
+  .chart .hit { fill:transparent; }
+  .chart .xh { stroke:var(--axis); stroke-width:1; display:none; }
   details { margin-top:12px; }
   summary { cursor:pointer; font-weight:600; }
   code, .hash { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
@@ -287,6 +294,10 @@ function battery(all) {
       ${card("OCS earned more on", `${wins} of ${full.length}`, "region-days")}
       ${card("Share of perfect foresight", `${fmt(t.o / t.po * 100, 0)}% vs ${fmt(t.a / t.pa * 100, 0)}%`, "OCS vs AEMO, each against its own ceiling")}
     </div>
+    <h3>Total earnings so far, A$ per MW</h3>
+    <div class="legend"><span><span class="dot" style="background:var(--ocs)"></span>OCS battery</span><span><span class="dot" style="background:var(--aemo)"></span>AEMO battery</span></div>
+    ${cumulative(full, regs)}
+    <p class="muted" style="font-size:13px">Running total of each battery's earnings since the first full day, averaged over the five regions. The gap between the lines is how much more the OCS battery has earned. Hover for each day.</p>
     <h3>Average earnings by region, A$ per MW per day</h3>
     <div class="legend"><span><span class="dot" style="background:var(--ocs)"></span>OCS battery</span><span><span class="dot" style="background:var(--aemo)"></span>AEMO battery</span></div>
     <div class="bars">${regs.map(g => { const p = per(g); return `<div class="brow"><div class="lab">${short(g)}</div><div class="track">${bar(p.o, "var(--ocs)", "OCS battery", g)}${bar(p.a, "var(--aemo)", "AEMO battery", g)}</div></div>`; }).join("")}</div>
@@ -302,6 +313,50 @@ function battery(all) {
       <p class="muted" style="font-size:13px">A$ per MW for the day; charge in MWh. Bold marks the higher of the two batteries. A battery that ends a day holding charge has paid for energy it sells the next day, so single days can look better or worse than they were. The totals above cover all settled days.</p>
     </details>`;
 }
+
+// Cumulative earnings per MW, average of all regions, one point per settled day.
+function cumulative(full, regs) {
+  const k = v => Math.round(v).toLocaleString("en-AU");
+  const days = [...new Set(full.map(r => r.nem_day))].sort();
+  let o = 0, a = 0;
+  const pts = days.map(d => {
+    const x = full.filter(r => r.nem_day === d);
+    o += x.reduce((s, r) => s + +r.ocs_aud_per_mw, 0) / x.length;
+    a += x.reduce((s, r) => s + +r.aemo_aud_per_mw, 0) / x.length;
+    return { d, o, a, n: x.length };
+  });
+  const W = 760, H = 260, L = 48, R = 120, T = 12, B = 28;
+  const lo = Math.min(0, ...pts.map(p => Math.min(p.o, p.a))), hi = Math.max(1, ...pts.map(p => Math.max(p.o, p.a)));
+  const step = [50, 100, 200, 250, 500, 1000, 2000, 5000].find(s => (hi - lo) / s <= 5) || 10000;
+  const top = Math.ceil(hi / step) * step, bot = Math.floor(lo / step) * step;
+  const X = i => L + (pts.length < 2 ? (W - L - R) / 2 : i / (pts.length - 1) * (W - L - R));
+  const Y = v => T + (top - v) / (top - bot) * (H - T - B);
+  const path = k => pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).join("");
+  let g = "";
+  for (let v = bot; v <= top; v += step) g += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`;
+  const every = Math.ceil(pts.length / 10);
+  pts.forEach((p, i) => { if (i % every === 0 || i === pts.length - 1) g += `<text class="axis" x="${X(i)}" y="${H - 8}" text-anchor="middle">${p.d.slice(8)}/${p.d.slice(5, 7)}</text>`; });
+  const last = pts[pts.length - 1], i = pts.length - 1;
+  let yo = Y(last.o), ya = Y(last.a);
+  if (Math.abs(yo - ya) < 16) { const m = (yo + ya) / 2, up = yo <= ya ? -8 : 8; yo = m + up; ya = m - up; }
+  const w = (W - L - R) / Math.max(1, pts.length - 1);
+  const hits = pts.map((p, j) => `<rect class="hit" x="${X(j) - w / 2}" y="${T}" width="${w}" height="${H - T - B}" data-i="${j}" data-tip="<b>${esc(p.d)}</b>, total so far<br>OCS battery: A$${k(p.o)}<br>AEMO battery: A$${k(p.a)}<br>Gap: A$${k(p.o - p.a)} per MW"></rect>`).join("");
+  return `<div class="chart" id="cum"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative earnings per MW, OCS battery A$${k(last.o)} and AEMO battery A$${k(last.a)} after ${pts.length} days">
+    ${g}<line class="xh" id="cumx" y1="${T}" y2="${H - B}"/>
+    <path d="${path("a")}" fill="none" stroke="var(--aemo)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="${path("o")}" fill="none" stroke="var(--ocs)" stroke-width="2" stroke-linejoin="round"/>
+    ${pts.map((p, j) => `<circle cx="${X(j)}" cy="${Y(p.a)}" r="3" fill="var(--aemo)" stroke="var(--surface)" stroke-width="2"/><circle cx="${X(j)}" cy="${Y(p.o)}" r="3" fill="var(--ocs)" stroke="var(--surface)" stroke-width="2"/>`).join("")}
+    <text class="end" x="${X(i) + 10}" y="${yo + 4}">OCS A$${k(last.o)}</text>
+    <text class="end" x="${X(i) + 10}" y="${ya + 4}">AEMO A$${k(last.a)}</text>
+    ${hits}</svg></div>`;
+}
+document.addEventListener("mouseover", e => {
+  const h = e.target.closest && e.target.closest("#cum .hit"), x = document.getElementById("cumx");
+  if (!x) return;
+  if (!h) { x.style.display = "none"; return; }
+  const c = +h.getAttribute("x") + +h.getAttribute("width") / 2;
+  x.setAttribute("x1", c); x.setAttribute("x2", c); x.style.display = "block";
+});
 
 const getText = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(url); return r.text(); });
 
