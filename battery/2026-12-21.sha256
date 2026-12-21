@@ -1,0 +1,5 @@
+de664792c325d7edeefd40ac75f52094534e2963b3326dd240ac8b3dc58f59b3  NEM-FWD7-MPC battery test ledger head covering NEM day 2026-12-21 (04:00-04:00 AEST)
+records 8521
+last_record_aest 2026-12-22 04:17:04
+published_aest 2026-12-22 04:20:01
+times AEST (UTC+10, no daylight saving); the head is the entry_sha256 of the newest record in a sha256 hash chain over every forecast, decision and settlement record
