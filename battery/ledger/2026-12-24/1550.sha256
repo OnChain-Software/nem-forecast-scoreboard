@@ -1,0 +1,5 @@
+3bb707e4932024e4d2bfe541cca801704fe4c502c2df2ee9afd1ab015625b8c5  NEM-FWD7-MPC battery test ledger head
+records 9955
+last_record_aest 2026-12-24 15:47:05
+published_aest 2026-12-24 15:50:01
+times AEST (UTC+10, no daylight saving); the head is the entry_sha256 of the newest record in a sha256 hash chain over every forecast, decision and settlement record
